@@ -1,11 +1,12 @@
 package main
 
 import (
-    "log"
-    "net/http"
-    "sync"
+	"fmt"
+	"log"
+	"net/http"
+	"sync"
 
-    "github.com/gorilla/websocket"
+	"github.com/gorilla/websocket"
 )
 
 type Client struct {
@@ -40,24 +41,16 @@ func handleWS(w http.ResponseWriter, r *http.Request) {
         if err := conn.ReadJSON(&msg); err != nil {
             break
         }
+        fmt.Printf("received message %v\n", msg)
 
-        msgType := msg.Type
-
-        switch msgType {
-
-        case "create group":
+        switch msg.Type {
+        case "join group":
             groupName := msg.Group
 
             roomsMu.Lock()
             if _, exists := rooms[groupName]; !exists {
                 rooms[groupName] = []*Client{}
             }
-            roomsMu.Unlock()
-
-        case "join group":
-            groupName := msg.Group
-
-            roomsMu.Lock()
             if clients, exists := rooms[groupName]; exists {
                 rooms[groupName] = append(clients, client)
             }
@@ -70,10 +63,11 @@ func handleWS(w http.ResponseWriter, r *http.Request) {
             peers := rooms[groupName]
             roomsMu.Unlock()
 
+            fmt.Printf("forwarding message to group %s peers: %#v\n", groupName, peers)
             // forward to other peers
             for _, p := range peers {
                 if p != client {
-                    p.conn.WriteJSON(msg.Message)
+                    p.conn.WriteJSON(msg)
                 }
             }
         }
